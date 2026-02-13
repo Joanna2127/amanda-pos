@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雲藏時光 POS系統</title>
+    <style>
+        :root {
+            --bg-color: #f2f2f2; 
+            --primary: #FF5722; /* 亮橘色 */
+            --dark: #121212;    /* 極致黑 */
+            --white: #ffffff;
+            --shadow: 5px 5px 0px var(--dark); /* 硬陰影風格 */
+            --border: 3px solid var(--dark);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--bg-color);
+            /* 模擬大理石/混凝土質感 */
+            background-image: 
+                linear-gradient(45deg, #e6e6e6 25%, transparent 25%, transparent 75%, #e6e6e6 75%, #e6e6e6),
+                linear-gradient(45deg, #e6e6e6 25%, transparent 25%, transparent 75%, #e6e6e6 75%, #e6e6e6);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+            margin: 0;
+            padding: 0;
+            color: var(--dark);
+            padding-bottom: 120px; /* 底部留白給懸浮按鈕 */
+        }
+
+        /* --- Header & Nav --- */
+        header {
+            background: var(--dark);
+            color: var(--primary);
+            padding: 15px;
+            text-align: center;
+            border-bottom: var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        h1 { margin: 0; font-size: 1.6rem; letter-spacing: 2px; font-weight: 900; }
+
+        .nav-bar {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            padding: 15px;
+            background: var(--white);
+            border-bottom: var(--border);
+        }
+
+        .btn {
+            background: var(--white);
+            border: var(--border);
+            padding: 10px 20px;
+            font-weight: 900;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 3px 3px 0px var(--dark);
+            transition: all 0.1s;
+        }
+
+        .btn:active { transform: translate(3px, 3px); box-shadow: none; }
+        .active-tab { background: var(--dark); color: var(--white); }
+        .btn-primary { background: var(--primary); color: var(--white); }
+        .btn-danger { background: #ff4d4d; color: var(--white); }
+        
+        /* 改價按鈕樣式 */
+        .btn-edit {
+            background: transparent;
+            border: 2px solid var(--dark);
+            color: var(--dark);
+            font-weight: bold;
+            font-size: 0.8rem;
+            padding: 2px 8px;
+            margin-top: 5px;
+            cursor: pointer;
+            width: fit-content;
+        }
+        .btn-edit:active { background: var(--dark); color: var(--white); }
+
+        .original-price {
+            text-decoration: line-through;
+            color: #888;
+            font-size: 0.9rem;
+            margin-right: 5px;
+        }
+
+        /* --- Container & Layout --- */
+        .container { max-width: 800px; margin: 20px auto; padding: 0 15px; }
+        .hidden { display: none !important; }
+
+        /* 商品卡片 */
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 15px;
+        }
+
+        .card {
+            background: var(--white);
+            border: var(--border);
+            padding: 15px;
+            text-align: center;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        
+        .card:active { transform: scale(0.95); }
+        .card h3 { margin: 5px 0; font-size: 1.3rem; font-weight: bold; }
+        .card p { font-size: 1.5rem; font-weight: 900; color: var(--primary); margin: 5px 0; }
+
+        /* 購物車面板 */
+        .cart-panel {
+            background: var(--white);
+            border: var(--border);
+            padding: 20px;
+            margin-top: 25px;
+            box-shadow: var(--shadow);
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 2px dashed #ccc;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+
+        .cart-total {
+            font-size: 2rem;
+            text-align: right;
+            margin-top: 15px;
+            font-weight: 900;
+            color: var(--dark);
+        }
+
+        /* --- 懸浮結帳按鈕 --- */
+        .float-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 20px;
+            background: var(--primary);
+            color: var(--white);
+            border: var(--border);
+            padding: 20px 40px;
+            font-size: 1.8rem;
+            font-weight: 900;
+            box-shadow: 6px 6px 0px var(--dark);
+            z-index: 90;
+            cursor: pointer;
+            display: none; /* 預設隱藏 */
+            animation: popUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popUp {
+            from { transform: scale(0) translateY(20px); opacity: 0; }
+            to { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        /* --- 計算機 Modal --- */
+        .modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .calc-box {
+            background: var(--white);
+            border: var(--border);
+            padding: 25px;
+            width: 95%;
+            max-width: 420px;
+            box-shadow: 10px 10px 0px var(--primary);
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.4rem;
+            margin-bottom: 15px;
+            font-weight: bold;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .change-display { font-size: 2rem; font-weight: 900; color: var(--primary); }
+
+        .display-screen {
+            background: #eee;
+            border: var(--border);
+            font-size: 2.5rem;
+            text-align: right;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        .calc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+        .calc-btn {
+            padding: 20px;
+            font-size: 1.8rem;
+            background: var(--white);
+            border: var(--border);
+            font-weight: bold;
+            box-shadow: 4px 4px 0px #ccc;
+        }
+        .calc-btn:active { box-shadow: none; transform: translate(4px, 4px); }
+
+        /* --- 統計與表格 --- */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 1.1rem; }
+        th, td { border: 2px solid var(--dark); padding: 12px; text-align: left; }
+        th { background: var(--dark); color: var(--white); }
+        tr:nth-child(even) { background: #e8e8e8; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>雲藏時光 POS</h1>
+</header>
+
+<div class="nav-bar">
+    <button class="btn active-tab" onclick="switchTab('pos')">收銀台</button>
+    <button class="btn" onclick="switchTab('stats')">銷售統計</button>
+    <button class="btn" onclick="switchTab('products')">商品管理</button>
+</div>
+
+<div id="pos-view" class="container">
+    <div class="product-grid" id="product-list-pos">
+        </div>
+
+    <div class="cart-panel hidden" id="cart-panel">
+        <h2 style="margin:0 0 15px 0; border-bottom:3px solid var(--primary); display:inline-block;">🛒 結帳明細</h2>
+        <div id="cart-items"></div>
+        <div class="cart-total">總計: $<span id="cart-total">0</span></div>
+        <div style="margin-top:15px; text-align:right;">
+             <button class="btn btn-danger" onclick="clearCart()">清空重選</button>
+        </div>
+    </div>
+</div>
+
+<button id="checkout-btn" class="float-btn" onclick="openCalculator()">
+    結帳 $<span id="float-total">0</span>
+</button>
+
+<div id="stats-view" class="container hidden">
+    <div style="text-align: center; margin-bottom: 20px;">
+        <button class="btn btn-primary" id="btn-day" onclick="renderStats('day')">本日銷售</button>
+        <button class="btn" id="btn-month" onclick="renderStats('month')">本月銷售</button>
+    </div>
+    <div class="card">
+        <h2 id="stats-title" style="margin:0;">統計表</h2>
+        <h1 style="font-size:3.5rem; margin:10px 0; color:var(--primary);">$<span id="stats-revenue">0</span></h1>
+        <p style="color:#666; font-size:1rem;">總營收</p>
+    </div>
+    <table id="stats-table">
+        <thead>
+            <tr><th>品項</th><th>數量</th><th>小計(含改價)</th></tr>
+        </thead>
+        <tbody id="stats-body"></tbody>
+    </table>
+</div>
+
+<div id="products-view" class="container hidden">
+    <div class="card">
+        <h3>新增商品</h3>
+        <input type="text" id="new-prod-name" placeholder="品名" style="width:100%; padding:15px; margin:5px 0; border:2px solid var(--dark); font-size:1.1rem;">
+        <input type="number" id="new-prod-price" placeholder="價格" style="width:100%; padding:15px; margin:5px 0; border:2px solid var(--dark); font-size:1.1rem;">
+        <button class="btn btn-primary" style="width:100%; margin-top:10px;" onclick="addProduct()">＋ 新增商品</button>
+    </div>
+    <div style="margin-top:20px;">
+        <table id="edit-product-table">
+            <thead><tr><th>品名</th><th>價格</th><th>操作</th></tr></thead>
+            <tbody id="edit-product-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<div id="calc-modal" class="modal hidden">
+    <div class="calc-box">
+        <div class="info-row">
+            <span>應收金額:</span>
+            <span style="font-size:1.5rem;">$<span id="modal-total">0</span></span>
+        </div>
+        <div class="info-row">
+            <span>找零:</span>
+            <span id="modal-change" class="change-display">$0</span>
+        </div>
+        
+        <div class="display-screen" id="calc-display">0</div>
+        
+        <div class="calc-grid">
+            <button class="calc-btn" onclick="calcInput('7')">7</button>
+            <button class="calc-btn" onclick="calcInput('8')">8</button>
+            <button class="calc-btn" onclick="calcInput('9')">9</button>
+            <button class="calc-btn" onclick="calcInput('4')">4</button>
+            <button class="calc-btn" onclick="calcInput('5')">5</button>
+            <button class="calc-btn" onclick="calcInput('6')">6</button>
+            <button class="calc-btn" onclick="calcInput('1')">1</button>
+            <button class="calc-btn" onclick="calcInput('2')">2</button>
+            <button class="calc-btn" onclick="calcInput('3')">3</button>
+            <button class="calc-btn" onclick="calcInput('C')" style="color:red; border-color:red;">C</button>
+            <button class="calc-btn" onclick="calcInput('0')">0</button>
+            <button class="calc-btn" onclick="calcInput('00')">00</button>
+        </div>
+        <div style="margin-top:20px; display:flex; gap:15px;">
+             <button class="btn btn-danger" style="flex:1; font-size:1.2rem;" onclick="closeCalculator()">取消</button>
+             <button class="btn btn-primary" style="flex:2; font-size:1.2rem;" onclick="confirmSale()">確認結帳</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 預設資料 ---
+    const defaultProducts = [
+        {id: 1, name: '仙草凍', price: 35},
+        {id: 2, name: '粉粿', price: 35},
+        {id: 3, name: '紫米糕', price: 35},
+        {id: 4, name: '涼糕', price: 30},
+        {id: 5, name: '菜燕', price: 20}
+    ];
+
+    let products = JSON.parse(localStorage.getItem('yz_products')) || defaultProducts;
+    let sales = JSON.parse(localStorage.getItem('yz_sales')) || [];
+    let cart = []; // 購物車: {id, name, price, qty, customPrice(選填)}
+
+    // --- 初始化 ---
+    function init() {
+        renderProductsPOS();
+        renderProductsEdit();
+        updateCartUI(); 
+    }
+
+    function saveData() {
+        localStorage.setItem('yz_products', JSON.stringify(products));
+        localStorage.setItem('yz_sales', JSON.stringify(sales));
+    }
+
+    function switchTab(tab) {
+        // 隱藏所有
+        document.getElementById('pos-view').classList.add('hidden');
+        document.getElementById('stats-view').classList.add('hidden');
+        document.getElementById('products-view').classList.add('hidden');
+        document.querySelectorAll('.nav-bar .btn').forEach(b => b.classList.remove('active-tab'));
+        
+        // 切換邏輯
+        const checkoutBtn = document.getElementById('checkout-btn');
+        if(tab === 'pos' && cart.length > 0) {
+            checkoutBtn.style.display = 'block';
+        } else {
+            checkoutBtn.style.display = 'none';
+        }
+
+        if(tab === 'pos') {
+            document.getElementById('pos-view').classList.remove('hidden');
+        } else if (tab === 'stats') {
+            document.getElementById('stats-view').classList.remove('hidden');
+            renderStats('day');
+        } else {
+            document.getElementById('products-view').classList.remove('hidden');
+        }
+        event.target.classList.add('active-tab');
+    }
+
+    // --- POS & 購物車 ---
+    function renderProductsPOS() {
+        const container = document.getElementById('product-list-pos');
+        container.innerHTML = '';
+        products.forEach(p => {
+            const el = document.createElement('div');
+            el.className = 'card';
+            el.innerHTML = `<h3>${p.name}</h3><p>$${p.price}</p>`;
+            el.onclick = () => addToCart(p);
+            container.appendChild(el);
+        });
+    }
+
+    function addToCart(product) {
+        const existing = cart.find(item => item.id === product.id && item.customPrice === undefined);
+        
+        // 注意：如果該商品之前被「改過價」，我們視為不同的項目（或可以簡單處理為新增一列）
+        // 這裡為了簡單，若已經有未改價的同品項則加數量，若無則新增
+        if (existing) {
+            existing.qty++;
+        } else {
+            cart.push({...product, qty: 1});
+        }
+        updateCartUI();
+    }
+
+    // 更新購物車UI (包含改價功能)
+    function updateCartUI() {
+        const itemsDiv = document.getElementById('cart-items');
+        const panel = document.getElementById('cart-panel');
+        const floatBtn = document.getElementById('checkout-btn');
+        const totalSpan = document.getElementById('cart-total');
+        const floatTotal = document.getElementById('float-total');
+
+        itemsDiv.innerHTML = '';
+        let total = 0;
+
+        cart.forEach((item, index) => {
+            // 計算該項金額：若有自訂價則用自訂價，否則 原價x數量
+            let itemTotal = (item.customPrice !== undefined) ? item.customPrice : (item.price * item.qty);
+            total += itemTotal;
+
+            // 價格顯示 HTML
+            let priceDisplay = `$${itemTotal}`;
+            if (item.customPrice !== undefined) {
+                // 如果改過價，顯示原價劃掉 + 新價格
+                priceDisplay = `<span class="original-price">$${item.price * item.qty}</span> <span style="color:var(--primary);">$${itemTotal}</span>`;
+            }
+
+            const row = document.createElement('div');
+            row.className = 'cart-item';
+            row.innerHTML = `
+                <div style="display:flex; flex-direction:column;">
+                    <span>${item.name} <small>x${item.qty}</small></span>
+                    <button class="btn-edit" onclick="modifyPrice(${index})">改價</button>
+                </div>
+                <div style="display:flex; align-items:center;">
+                    <span style="margin-right:10px;">${priceDisplay}</span>
+                    <button onclick="removeFromCart(${index})" style="background:var(--dark); color:#fff; border:none; border-radius:50%; width:25px; height:25px; font-weight:bold;">-</button>
+                </div>
+            `;
+            itemsDiv.appendChild(row);
+        });
+
+        totalSpan.innerText = total;
+        floatTotal.innerText = total;
+
+        // 購物車有東西才顯示
+        if (cart.length > 0) {
+            panel.classList.remove('hidden');
+            floatBtn.style.display = 'block';
+        } else {
+            panel.classList.add('hidden');
+            floatBtn.style.display = 'none';
+        }
+    }
+
+    // 喊價/改價功能
+    function modifyPrice(index) {
+        let currentTotal = (cart[index].customPrice !== undefined) ? cart[index].customPrice : (cart[index].price * cart[index].qty);
+        let newPrice = prompt(`請輸入「${cart[index].name} x ${cart[index].qty}」的成交總價：`, currentTotal);
+        
+        if (newPrice !== null && newPrice.trim() !== "") {
+            let parsedPrice = parseInt(newPrice);
+            if (!isNaN(parsedPrice) && parsedPrice >= 0) {
+                cart[index].customPrice = parsedPrice; // 標記為自訂價格
+                updateCartUI();
+            } else {
+                alert("請輸入有效的數字！");
+            }
+        }
+    }
+
+    function removeFromCart(index) {
+        if(cart[index].qty > 1 && cart[index].customPrice === undefined) {
+            // 如果數量大於1且沒有改過價，則減少數量
+            cart[index].qty--;
+        } else {
+            // 否則直接移除整列 (改過價的商品，減少數量邏輯較複雜，建議直接移除重選)
+            cart.splice(index, 1);
+        }
+        updateCartUI();
+    }
+
+    function clearCart() {
+        if(confirm("確定清空購物車？")) {
+            cart = [];
+            updateCartUI();
+        }
+    }
+
+    // --- 計算機邏輯 ---
+    let currentInput = "";
+
+    function openCalculator() {
+        const total = parseInt(document.getElementById('cart-total').innerText);
+        if (total === 0) return;
+        document.getElementById('modal-total').innerText = total;
+        document.getElementById('calc-display').innerText = "";
+        document.getElementById('modal-change').innerText = "$0";
+        currentInput = "";
+        document.getElementById('calc-modal').classList.remove('hidden');
+    }
+
+    function closeCalculator() {
+        document.getElementById('calc-modal').classList.add('hidden');
+    }
+
+    function calcInput(val) {
+        if (val === 'C') {
+            currentInput = "";
+        } else {
+            currentInput += val;
+        }
+        
+        const display = document.getElementById('calc-display');
+        display.innerText = currentInput;
+
+        const received = parseInt(currentInput) || 0;
+        const total = parseInt(document.getElementById('modal-total').innerText);
+        const change = received - total;
+        
+        const changeEl = document.getElementById('modal-change');
+        if (change >= 0) {
+            changeEl.innerText = "$" + change;
+            changeEl.style.color = "var(--primary)";
+        } else {
+            changeEl.innerText = "不足";
+            changeEl.style.color = "red";
+        }
+    }
+
+    function confirmSale() {
+        const received = parseInt(currentInput) || 0;
+        const total = parseInt(document.getElementById('modal-total').innerText);
+
+        if (received < total && received !== 0) {
+            alert("收錢金額不足！");
+            return;
+        }
+
+        const saleRecord = {
+            date: new Date().toISOString(),
+            items: JSON.parse(JSON.stringify(cart)), // Deep copy防止引用問題
+            total: total
+        };
+        sales.push(saleRecord);
+        saveData();
+
+        closeCalculator();
+        cart = [];
+        updateCartUI();
+        alert(`結帳成功！\n收: $${received || total}\n找: $${(received - total) > 0 ? (received - total) : 0}`);
+    }
+
+    // --- 統計功能 (修正為支援改價) ---
+    function renderStats(type) {
+        document.getElementById('btn-day').className = type === 'day' ? 'btn btn-primary' : 'btn';
+        document.getElementById('btn-month').className = type === 'month' ? 'btn btn-primary' : 'btn';
+        document.getElementById('stats-title').innerText = type === 'day' ? '本日銷售' : '本月銷售';
+
+        const now = new Date();
+        const statsBody = document.getElementById('stats-body');
+        statsBody.innerHTML = '';
+        let totalRevenue = 0;
+        let itemCounts = {};
+
+        sales.forEach(record => {
+            const rDate = new Date(record.date);
+            let match = false;
+            if (type === 'day') {
+                if (rDate.toDateString() === now.toDateString()) match = true;
+            } else {
+                if (rDate.getMonth() === now.getMonth() && rDate.getFullYear() === now.getFullYear()) match = true;
+            }
+
+            if (match) {
+                totalRevenue += record.total; // 總營收依據每單實際成交金額
+                
+                record.items.forEach(item => {
+                    if (!itemCounts[item.name]) itemCounts[item.name] = { qty: 0, subtotal: 0 };
+                    
+                    itemCounts[item.name].qty += item.qty;
+                    
+                    // 統計各品項營收：若有改價用改價，無則用原價
+                    let actualItemTotal = (item.customPrice !== undefined) ? item.customPrice : (item.price * item.qty);
+                    itemCounts[item.name].subtotal += actualItemTotal;
+                });
+            }
+        });
+
+        document.getElementById('stats-revenue').innerText = totalRevenue;
+
+        for (const [name, data] of Object.entries(itemCounts)) {
+            statsBody.innerHTML += `<tr><td>${name}</td><td>${data.qty}</td><td>$${data.subtotal}</td></tr>`;
+        }
+        if (Object.keys(itemCounts).length === 0) {
+            statsBody.innerHTML = '<tr><td colspan="3" style="text-align:center;">無銷售紀錄</td></tr>';
+        }
+    }
+
+    // --- 商品管理 ---
+    function renderProductsEdit() {
+        const tbody = document.getElementById('edit-product-body');
+        tbody.innerHTML = '';
+        products.forEach((p, index) => {
+            tbody.innerHTML += `
+                <tr>
+                    <td>${p.name}</td>
+                    <td>$${p.price}</td>
+                    <td><button class="btn btn-danger" style="padding:5px 10px;" onclick="deleteProduct(${index})">刪除</button></td>
+                </tr>
+            `;
+        });
+    }
+
+    function addProduct() {
+        const name = document.getElementById('new-prod-name').value;
+        const price = parseInt(document.getElementById('new-prod-price').value);
+        if (name && price) {
+            products.push({ id: Date.now(), name, price });
+            saveData();
+            renderProductsPOS();
+            renderProductsEdit();
+            document.getElementById('new-prod-name').value = '';
+            document.getElementById('new-prod-price').value = '';
+        }
+    }
+
+    function deleteProduct(index) {
+        if(confirm("刪除此商品?")) {
+            products.splice(index, 1);
+            saveData();
+            renderProductsPOS();
+            renderProductsEdit();
+        }
+    }
+
+    init();
+</script>
+
+</body>
+</html>
